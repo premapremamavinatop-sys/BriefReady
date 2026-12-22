@@ -1,0 +1,88 @@
+# BRiefReady - Quick Start Guide
+
+## Step 1: Open Two PowerShell Windows
+
+**Window 1 (Backend):**
+1. Right-click Start → "Windows PowerShell"
+2. Type: `cd C:\Users\DELL\Documents\Default Project\src\server`
+3. Press Enter
+
+**Window 2 (Frontend):**
+1. Right-click Start → "Windows PowerShell" (another window)
+2. Type: `cd C:\Users\DELL\Documents\Default Project\briefready-client`
+3. Press Enter
+
+## Step 2: Start the Backend Server
+
+In Window 1, type:
+```
+npm run dev
+```
+Press Enter.
+
+You should see:
+```
+> briefready-server@1.0.0 dev
+> nodemon index.js
+[nodemon] starting `node index.js`
+Server listening on port 5000
+```
+
+If you see an error about missing modules, type:
+```
+npm install
+```
+Then run `npm run dev` again.
+
+## Step 3: Start the Frontend Server
+
+In Window 2, type:
+```
+npm run dev
+```
+Press Enter.
+
+You should see:
+```
+vite v5.x.x  ready in  X.xxs
+  ➜  Local:   http://localhost:5173/
+```
+
+## Step 4: Open Your Browser
+
+Go to: **http://localhost:5173**
+
+You should see the BriefReady landing page.
+
+## Step 5: Test It
+
+- Click "Try Example" - works without API key (demo mode)
+- Paste a client request and click "Analyze Requirements"
+- View the structured brief, readiness score, and questions
+
+## Need Help With:
+
+**If you get "command not found":**
+- Make sure you typed `npm run dev` correctly (not just `npm dev`)
+- Make sure you're in the right directory
+
+**If you get "port already in use":**
+- Close any other node processes
+- Or change the port in the .env files
+
+**If you get CORS errors:**
+- Make sure both servers are running from the steps above
+- The backend automatically configures CORS for localhost:5173
+
+**If nothing happens:**
+- Verify Node.js is installed: `node --version` should show a version number
+- Verify npm is installed: `npm --version` should show a version number
+
+## Project Files Are Located At:
+- Backend: `C:\Users\DELL\Documents\Default Project\src\server\`
+- Frontend: `C:\Users\DELL\Documents\Default Project\briefready-client\`
+
+## API Key (Optional for hackathon):
+- Edit `src\.env` to add your NVIDIA or Gemini API key
+- Or run without a key in demo mode
+- Demo mode is clearly labeled and works for testing
