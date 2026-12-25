@@ -1,28 +1,24 @@
 import { analyzeRequest } from '../services/aiService.js';
-import { sanitizeAIResponse, validateQuotation } from '../services/validationService.js';
+import { sanitizeAIResponse } from '../services/validationService.js';
 import { calculateReadinessScore } from '../services/scoringService.js';
+import { storageService } from '../services/storageService.js';
+import { AnalyzeRequestSchema } from '../schemas/analysisSchema.js';
 
 export const analyzeRequirements = async (req, res) => {
   try {
-    const { requestText, projectType } = req.body;
-
-    // Input validation
-    if (!requestText || !requestText.trim()) {
-      return res.status(400).json({ error: 'Request text is required' });
+    const parsed = AnalyzeRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: parsed.error.issues.map((i) => i.message).join('; '),
+      });
     }
 
-    if (!projectType) {
-      return res.status(400).json({ error: 'Project type is required' });
-    }
+    const { requestText, projectType } = parsed.data;
 
-    if (requestText.length > 2000) {
-      return res.status(400).json({ error: 'Request text is too long. Please keep it under 2000 characters.' });
-    }
-
-    // Step 1: Send to AI for analysis
+    // Step 1: Send to AI for analysis (with strict Zod validation + auto repair/retry)
     let aiAnalysis;
     try {
-      aiAnalysis = await analyzeRequest(requestText.trim(), projectType);
+      aiAnalysis = await analyzeRequest(requestText, projectType);
     } catch (aiError) {
       return res.status(502).json({
         error: aiError.message || 'AI analysis failed. Please check your API configuration.',
@@ -30,25 +26,44 @@ export const analyzeRequirements = async (req, res) => {
       });
     }
 
-    // Step 2: Validate evidence for confirmed requirements
-    const validatedAnalysis = sanitizeAIResponse(aiAnalysis, requestText.trim());
+    // Step 2: Bidirectional evidence grounding (confirmed, unclear, missing, assumptions)
+    const validatedAnalysis = sanitizeAIResponse(aiAnalysis, requestText);
 
-    // Step 3: Calculate readiness score
-    const scoreResult = calculateReadinessScore(validatedAnalysis, projectType);
-
-    // Step 4: Return complete response
-    res.json({
-      success: true,
-      isDemo: !!aiAnalysis.isDemo,
-      requestText: requestText.trim(),
-      projectType,
-      analysis: validatedAnalysis,
-      readinessScore: scoreResult,
+    // Step 3: Calculate dynamic category-wise readiness score
+    const scoreResult = calculateReadinessScore(validatedAnalysis, projectType, {
+      draftBrief: validatedAnalysis.draftBrief,
+      checklistCompletedIds: [],
     });
 
+    // Step 4: Persist project + immutable v1 original brief + score history
+    let project = null;
+    try {
+      project = await storageService.createProject({
+        requestText,
+        projectType,
+        analysis: validatedAnalysis,
+        readinessScore: scoreResult,
+        isDemo: Boolean(aiAnalysis.isDemo),
+      });
+    } catch (storageErr) {
+      console.error('Storage persistence warning:', storageErr.message);
+    }
+
+    // Step 5: Return complete response (backward-compatible with original shape)
+    res.json({
+      success: true,
+      isDemo: Boolean(aiAnalysis.isDemo),
+      requestText,
+      projectType,
+      projectId: project?.id || null,
+      project,
+      analysis: validatedAnalysis,
+      originalAnalysis: project?.originalAnalysis || validatedAnalysis,
+      readinessScore: scoreResult,
+    });
   } catch (error) {
     console.error('Analysis error:', error);
-    res.status(500).json({ 
+    res.status(500).json({
       error: 'An unexpected error occurred during analysis.',
       message: error.message,
     });

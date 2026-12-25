@@ -6,52 +6,49 @@ const api = axios.create({
   timeout: 60000,
 });
 
-// Add request interceptor for debugging
-api.interceptors.request.use((config) => {
-  // console.log('API Request:', config.method?.toUpperCase(), config.url);
-  return config;
-}, (error) => {
-  return Promise.reject(error);
-});
-
-// Add response interceptor for error handling
-api.interceptors.response.use((response) => {
-  return response.data;
-}, (error) => {
-  if (error.response) {
-    // Server responded with error status
-    const serverMessage = error.response.data?.error || error.response.data?.message;
-    return Promise.reject(new Error(serverMessage || 'API request failed'));
-  } else if (error.request) {
-    // No response received
-    return Promise.reject(new Error('No response from server. Please check that the backend is running on port 5000.'));
-  } else {
-    // Something else caused the error
+api.interceptors.response.use(
+  (response) => response.data,
+  (error) => {
+    if (error.response) {
+      const serverMessage = error.response.data?.error || error.response.data?.message;
+      return Promise.reject(new Error(serverMessage || 'API request failed'));
+    } else if (error.request) {
+      return Promise.reject(
+        new Error('No response from server. Please check that the backend is running.')
+      );
+    }
     return Promise.reject(new Error(error.message || 'Request setup error'));
   }
-});
+);
 
 export const analysisService = {
-  // Analyze a client request
-  analyze: async (requestText, projectType) => {
-    const response = await api.post('/analyze', {
-      requestText,
-      projectType,
-    });
-    return response;
-  },
+  // Initial analysis (auto-persists project & v1 original brief on backend)
+  analyze: (requestText, projectType) =>
+    api.post('/analyze', { requestText, projectType }),
 
-  // Get sample requests
-  getSampleRequests: async () => {
-    const response = await api.get('/samples');
-    return response;
-  },
+  // Sample requests
+  getSampleRequests: () => api.get('/samples'),
 
-  // Check health
-  checkHealth: async () => {
-    const response = await api.get('/health');
-    return response;
-  },
+  // Health check
+  checkHealth: () => api.get('/health'),
+
+  // Persistent Project History & Revisions
+  listProjects: () => api.get('/projects'),
+  getProject: (id) => api.get(`/projects/${id}`),
+  updateProject: (id, payload) => api.patch(`/projects/${id}`, payload),
+  deleteProject: (id) => api.delete(`/projects/${id}`),
+
+  saveRevision: (id, payload) => api.post(`/projects/${id}/revisions`, payload),
+  restoreRevision: (id, version) => api.post(`/projects/${id}/revisions/${version}/restore`),
+
+  // Multi-turn clarification loop
+  submitReply: (id, replyText) => api.post(`/projects/${id}/reply`, { replyText }),
+
+  // Clarification workflow actions
+  regenerateQuestions: (id, excludeQuestions = []) =>
+    api.post(`/projects/${id}/questions/regenerate`, { excludeQuestions }),
+  generateMessage: (id, { tone, format, questions }) =>
+    api.post(`/projects/${id}/messages/generate`, { tone, format, questions }),
 };
 
 export default api;

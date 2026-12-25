@@ -16,6 +16,11 @@ dist/
 build/
 **/build/
 
+# Persistent runtime database
+src/server/data/
+**/data/*.json
+**/data/*.tmp
+
 # Logs
 logs/
 *.log
